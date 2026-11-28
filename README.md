@@ -73,8 +73,9 @@ gradle test verifyRoborazziDebug
 # Install the debug build onto a connected device or running emulator
 gradle installDebug
 
-# Build a release APK, or install only to the main profile (skipping work profiles)
+# Build an unsigned release APK (e.g. for F-Droid), or debug-sign it for local installation
 gradle assembleRelease
+gradle assembleRelease -PdebugSignRelease=true
 adb install --user 0 app/build/outputs/apk/release/app-release.apk
 
 # Force the Glance + Chronometer fallback even on Android 16+ (R8 strips RemoteCompose in release)
@@ -88,7 +89,7 @@ gradle recordRoborazziDebug
 
 Build outputs are written to:
 - Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Release APK: `app/build/outputs/apk/release/app-release.apk`
+- Release APK: `app/build/outputs/apk/release/app-release-unsigned.apk` (or `app-release.apk` with `-PdebugSignRelease=true`)
 
 ### Using the Nix Dev Shell
 
