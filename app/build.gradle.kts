@@ -13,6 +13,9 @@ require(widgetRenderer in setOf("auto", "glance")) {
   "Unsupported -PwidgetRenderer=$widgetRenderer (expected 'auto' or 'glance')"
 }
 
+val debugSignRelease: Boolean =
+  providers.gradleProperty("debugSignRelease").map(String::toBoolean).getOrElse(false)
+
 android {
   namespace = "dev.daw.weightwatcher"
   compileSdk = 37
@@ -32,8 +35,15 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("debug")
+      if (debugSignRelease) {
+        signingConfig = signingConfigs.getByName("debug")
+      }
     }
+  }
+
+  dependenciesInfo {
+    includeInApk = false
+    includeInBundle = false
   }
 
   buildFeatures {
