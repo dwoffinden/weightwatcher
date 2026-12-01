@@ -11,8 +11,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
+import android.view.View.MeasureSpec
 import android.widget.FrameLayout
 import android.widget.RemoteViews
+import androidx.annotation.ColorRes
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.SystemClock as RemoteSystemClock
@@ -26,6 +28,7 @@ import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.testing.junit.testparameterinjector.TestParameter
 import dev.daw.weightwatcher.AppClock
 import dev.daw.weightwatcher.DataType
@@ -39,6 +42,8 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -63,6 +68,35 @@ class WidgetScreenshotTest {
     NO_RECORDS,
     MULTI_3_2X1(widthDp = 184),
     MULTI_5_3X1(widthDp = 280),
+  }
+
+  enum class ColourParityScenario(
+    val scenario: VisualScenario,
+    @param:ColorRes val lightIconColourRes: Int,
+    @param:ColorRes val darkIconColourRes: Int,
+    val assertZeroOppositeThemePixels: Boolean = true,
+  ) {
+    ACTIVE_20M(
+      scenario = VisualScenario.ACTIVE_20M,
+      lightIconColourRes = android.R.color.system_primary_light,
+      darkIconColourRes = android.R.color.system_primary_dark,
+    ),
+    STALE_24H(
+      scenario = VisualScenario.STALE_24H,
+      lightIconColourRes = android.R.color.system_error_light,
+      darkIconColourRes = android.R.color.system_error_dark,
+    ),
+    UNAUTHORIZED(
+      scenario = VisualScenario.UNAUTHORIZED,
+      lightIconColourRes = android.R.color.system_error_light,
+      darkIconColourRes = android.R.color.system_error_dark,
+    ),
+    SYNCING(
+      scenario = VisualScenario.SYNCING,
+      lightIconColourRes = android.R.color.system_on_surface_variant_light,
+      darkIconColourRes = android.R.color.system_on_surface_variant_dark,
+      assertZeroOppositeThemePixels = false,
+    ),
   }
 
   private val context: Context = ApplicationProvider.getApplicationContext()
@@ -148,29 +182,140 @@ class WidgetScreenshotTest {
       )
     }
 
-  @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-  private suspend fun captureGlance(scenario: VisualScenario, theme: String) {
-    val state: WidgetState = scenario.toWidgetState(FIXED_NOW)
-    val remoteViews: RemoteViews =
-      GlanceRemoteViews()
-        .compose(context = context, size = DpSize(scenario.widthDp.dp, WIDGET_CELL_SIZE_DP.dp)) {
-          GlanceWidgetContent(
-            context = context,
-            state = state,
-            clock =
-              AppClock.fixed(
-                instant = FIXED_NOW,
-                elapsedRealtime = Duration.ofMillis(SystemClock.elapsedRealtime()),
-              ),
-            useChronometer = true,
+  @Test
+  // RcPlatformProfiles and Theme are @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote.
+  @Suppress("RestrictedApi")
+  fun glanceAndRemoteCompose_light_matchIconAndBackgroundColours(
+    @TestParameter parity: ColourParityScenario
+  ) = runBlocking<Unit> { assertGlanceAndRemoteComposeMatchColours(parity, isDark = false) }
+
+  @Test
+  @Config(qualifiers = "w320dp-h120dp-night-xxhdpi")
+  // RcPlatformProfiles and Theme are @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote.
+  @Suppress("RestrictedApi")
+  fun glanceAndRemoteCompose_dark_matchIconAndBackgroundColours(
+    @TestParameter parity: ColourParityScenario
+  ) = runBlocking<Unit> { assertGlanceAndRemoteComposeMatchColours(parity, isDark = true) }
+
+  @Suppress("RestrictedApi")
+  private suspend fun assertGlanceAndRemoteComposeMatchColours(
+    parity: ColourParityScenario,
+    isDark: Boolean,
+  ) {
+    val theme: Int = if (isDark) Theme.DARK else Theme.LIGHT
+    val expectedIconColour: Int =
+      context.getColor(if (isDark) parity.darkIconColourRes else parity.lightIconColourRes)
+    val oppositeIconColour: Int =
+      context.getColor(if (isDark) parity.lightIconColourRes else parity.darkIconColourRes)
+    val expectedCardBg: Int =
+      compositeOverFrame(
+        context.getColor(
+          if (isDark) {
+            android.R.color.system_surface_container_dark
+          } else {
+            android.R.color.system_surface_container_light
+          }
+        )
+      )
+
+    val bitmapsByRenderer: Map<String, Bitmap> =
+      mapOf(
+        "Glance" to renderGlanceBitmap(parity.scenario),
+        "RemoteCompose V6" to
+          renderRemoteComposeBitmap(parity.scenario, RcPlatformProfiles.WIDGETS_V6, theme),
+        "RemoteCompose V7" to
+          renderRemoteComposeBitmap(parity.scenario, RcPlatformProfiles.WIDGETS_V7, theme),
+      )
+
+    for ((renderer, bitmap) in bitmapsByRenderer) {
+      val upperHalf: IntRange = 0 until bitmap.height / 2
+      val expectedIconPixels: Int = bitmap.countMatchingRgbPixels(expectedIconColour, upperHalf)
+      val oppositeIconPixels: Int = bitmap.countMatchingRgbPixels(oppositeIconColour, upperHalf)
+      assertWithMessage("%s icon colour in %s (dark=%s)", renderer, parity.name, isDark)
+        .that(expectedIconPixels)
+        .isAtLeast(MIN_ICON_MATCHING_PIXELS)
+      // Neutral-grey icons (SYNCING) can cross the opposite theme's grey on a few anti-aliased
+      // edge pixels; chromatic icons must have zero opposite-theme pixels, and every icon must
+      // overwhelmingly render in the active theme's colour.
+      if (parity.assertZeroOppositeThemePixels) {
+        assertWithMessage(
+            "%s must not render opposite-theme icon colour in %s (dark=%s)",
+            renderer,
+            parity.name,
+            isDark,
           )
-        }
-        .remoteViews
+          .that(oppositeIconPixels)
+          .isEqualTo(0)
+      } else {
+        assertWithMessage(
+            "%s active-theme icon pixels vs opposite-theme in %s (dark=%s)",
+            renderer,
+            parity.name,
+            isDark,
+          )
+          .that(expectedIconPixels)
+          .isGreaterThan(oppositeIconPixels * 4)
+      }
+      assertWithMessage("%s card background colour in %s (dark=%s)", renderer, parity.name, isDark)
+        .that(bitmap.countMatchingRgbPixels(expectedCardBg, upperHalf))
+        .isAtLeast(MIN_BACKGROUND_MATCHING_PIXELS)
+    }
+  }
+
+  @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+  private suspend fun composeGlanceRemoteViews(scenario: VisualScenario): RemoteViews {
+    val state: WidgetState = scenario.toWidgetState(FIXED_NOW)
+    return GlanceRemoteViews()
+      .compose(context = context, size = DpSize(scenario.widthDp.dp, WIDGET_CELL_SIZE_DP.dp)) {
+        GlanceWidgetContent(
+          context = context,
+          state = state,
+          clock =
+            AppClock.fixed(
+              instant = FIXED_NOW,
+              elapsedRealtime = Duration.ofMillis(SystemClock.elapsedRealtime()),
+            ),
+          useChronometer = true,
+        )
+      }
+      .remoteViews
+  }
+
+  private suspend fun captureGlance(scenario: VisualScenario, theme: String) {
     captureRemoteViews(
-      remoteViews = remoteViews,
+      remoteViews = composeGlanceRemoteViews(scenario),
       widthDp = scenario.widthDp,
       fileName = "glance_${theme}_${scenario.name.lowercase()}.png",
     )
+  }
+
+  private suspend fun renderGlanceBitmap(scenario: VisualScenario): Bitmap {
+    val remoteViews: RemoteViews = composeGlanceRemoteViews(scenario)
+    val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val density: Float = activity.resources.displayMetrics.density
+    val widgetWidthPx: Int = (scenario.widthDp * density).toInt()
+    val widgetHeightPx: Int = (WIDGET_CELL_SIZE_DP * density).toInt()
+    val paddingPx: Int = (FRAME_PADDING_DP * density).toInt()
+    val totalWidthPx: Int = widgetWidthPx + 2 * paddingPx
+    val totalHeightPx: Int = widgetHeightPx + 2 * paddingPx
+    val frame =
+      FrameLayout(activity).apply {
+        setBackgroundColor(FRAME_BACKGROUND_COLOR)
+        setPadding(paddingPx, paddingPx, paddingPx, paddingPx)
+      }
+    val widgetView: View = remoteViews.apply(activity, frame)
+    frame.addView(
+      widgetView,
+      FrameLayout.LayoutParams(widgetWidthPx, widgetHeightPx, Gravity.CENTER),
+    )
+    frame.measure(
+      MeasureSpec.makeMeasureSpec(totalWidthPx, MeasureSpec.EXACTLY),
+      MeasureSpec.makeMeasureSpec(totalHeightPx, MeasureSpec.EXACTLY),
+    )
+    frame.layout(0, 0, totalWidthPx, totalHeightPx)
+    val bitmap: Bitmap = Bitmap.createBitmap(totalWidthPx, totalHeightPx, Bitmap.Config.ARGB_8888)
+    frame.draw(Canvas(bitmap))
+    return bitmap
   }
 
   // CoreDocument, RemoteComposeBuffer, SystemClock, and AndroidRemoteContext are LIBRARY_GROUP.
@@ -181,6 +326,17 @@ class WidgetScreenshotTest {
     theme: Int,
     name: String,
   ) {
+    val framedBitmap: Bitmap = renderRemoteComposeBitmap(scenario, profile, theme)
+    framedBitmap.captureRoboImage("src/test/snapshots/${name}_${scenario.name.lowercase()}.png")
+  }
+
+  // CoreDocument, RemoteComposeBuffer, SystemClock, and AndroidRemoteContext are LIBRARY_GROUP.
+  @Suppress("RestrictedApi")
+  private suspend fun renderRemoteComposeBitmap(
+    scenario: VisualScenario,
+    profile: Profile,
+    theme: Int,
+  ): Bitmap {
     val bytes: ByteArray =
       captureWidgetDocumentBytes(
         context = context,
@@ -197,6 +353,8 @@ class WidgetScreenshotTest {
       Bitmap.createBitmap(widgetWidthPx, widgetHeightPx, Bitmap.Config.ARGB_8888)
     val widgetCanvas = Canvas(widgetBitmap)
     val remoteClock = RemoteSystemClock(Clock.fixed(FIXED_NOW, ZoneOffset.UTC))
+    // Do not call setPaintTheme(theme) before initializeContext(): Android's RemoteComposePlayer
+    // initializes under default Theme.LIGHT and applies the requested theme only during paint().
     val remoteContext =
       AndroidRemoteContext(remoteClock).apply {
         setAndroidContext(context)
@@ -207,12 +365,14 @@ class WidgetScreenshotTest {
         useCanvas(widgetCanvas)
         mWidth = widgetWidthPx.toFloat()
         mHeight = widgetHeightPx.toFloat()
-        setPaintTheme(theme)
       }
     val document = CoreDocument(remoteClock)
     document.initFromBuffer(RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(bytes)))
     document.initializeContext(remoteContext)
     document.applyDataOperations(remoteContext)
+    // Mirror RemoteComposePlayer.setDocument() -> ThemeSupport.mapColors(), which populates
+    // CoreDocument.mThemeColors so paint(remoteContext, theme) dispatches theme switches.
+    document.themedColors
     repeat(5) {
       document.paint(remoteContext, theme)
       if (document.needsRepaint() != 1) return@repeat
@@ -225,7 +385,7 @@ class WidgetScreenshotTest {
     val framedCanvas = Canvas(framedBitmap)
     framedCanvas.drawColor(FRAME_BACKGROUND_COLOR)
     framedCanvas.drawBitmap(widgetBitmap, paddingPx.toFloat(), paddingPx.toFloat(), null)
-    framedBitmap.captureRoboImage("src/test/snapshots/${name}_${scenario.name.lowercase()}.png")
+    return framedBitmap
   }
 
   private fun captureRemoteViews(remoteViews: RemoteViews, widthDp: Int, fileName: String) {
@@ -343,8 +503,36 @@ class WidgetScreenshotTest {
     val FIXED_NOW: Instant = Instant.parse("2026-01-01T12:00:00Z")
     const val WIDGET_CELL_SIZE_DP = 88
     const val FRAME_PADDING_DP = 16
+    const val CARD_BACKGROUND_ALPHA = 0.8f
+    const val MIN_ICON_MATCHING_PIXELS = 50
+    const val MIN_BACKGROUND_MATCHING_PIXELS = 500
     val FRAME_BACKGROUND_COLOR: Int = Color.rgb(0x78, 0x78, 0x78)
     const val PACKAGE_FITBIT = "com.example.fitbit"
     const val PACKAGE_STRAVA = "com.example.strava"
+
+    fun compositeOverFrame(surfaceColour: Int): Int {
+      fun blend(fg: Int, bg: Int): Int =
+        (fg * CARD_BACKGROUND_ALPHA + bg * (1f - CARD_BACKGROUND_ALPHA)).roundToInt()
+      return Color.rgb(
+        blend(Color.red(surfaceColour), Color.red(FRAME_BACKGROUND_COLOR)),
+        blend(Color.green(surfaceColour), Color.green(FRAME_BACKGROUND_COLOR)),
+        blend(Color.blue(surfaceColour), Color.blue(FRAME_BACKGROUND_COLOR)),
+      )
+    }
+
+    fun Bitmap.countMatchingRgbPixels(targetColor: Int, yRange: IntRange): Int {
+      var matches = 0
+      for (y in yRange) {
+        for (x in 0 until width) {
+          val pixel: Int = getPixel(x, y)
+          if ((pixel ushr 24) < 0xF0) continue
+          val dr: Int = abs(Color.red(pixel) - Color.red(targetColor))
+          val dg: Int = abs(Color.green(pixel) - Color.green(targetColor))
+          val db: Int = abs(Color.blue(pixel) - Color.blue(targetColor))
+          if (dr <= 2 && dg <= 2 && db <= 2) matches++
+        }
+      }
+      return matches
+    }
   }
 }

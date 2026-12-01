@@ -73,9 +73,9 @@ dependencies {
   implementation("androidx.compose.ui:ui-tooling-preview")
 
   // RemoteCompose
-  implementation("androidx.compose.remote:remote-creation:1.0.0-alpha23")
-  implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha23")
-  implementation("androidx.compose.remote:remote-creation-core:1.0.0-alpha23")
+  implementation("androidx.compose.remote:remote-creation:1.0.0-alpha24")
+  implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha24")
+  implementation("androidx.compose.remote:remote-creation-core:1.0.0-alpha24")
   implementation("androidx.compose.remote.foundation:foundation:1.0.0-alpha07")
 
   // Health Connect
