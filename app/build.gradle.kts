@@ -109,7 +109,7 @@ dependencies {
   testImplementation("androidx.health.connect:connect-testing:1.0.0-alpha04")
   testImplementation("com.google.truth:truth:1.4.5")
   testImplementation("com.google.truth.extensions:truth-liteproto-extension:1.4.5")
-  testImplementation("org.robolectric:robolectric:4.17")
+  testImplementation("org.robolectric:robolectric:4.18.1")
   testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
   testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.79.0")
   testImplementation("androidx.compose.remote:remote-player-core:1.0.0-alpha23")
