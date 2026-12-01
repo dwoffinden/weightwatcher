@@ -105,7 +105,7 @@ dependencies {
   testImplementation(kotlin("test"))
   testImplementation("com.google.dagger:hilt-android-testing:2.60.1")
   kspTest("com.google.dagger:hilt-android-compiler:2.60.1")
-  testImplementation("com.google.testparameterinjector:test-parameter-injector:1.22")
+  testImplementation("com.google.testparameterinjector:test-parameter-injector:1.25")
   testImplementation("androidx.health.connect:connect-testing:1.0.0-alpha04")
   testImplementation("com.google.truth:truth:1.4.5")
   testImplementation("com.google.truth.extensions:truth-liteproto-extension:1.4.5")
