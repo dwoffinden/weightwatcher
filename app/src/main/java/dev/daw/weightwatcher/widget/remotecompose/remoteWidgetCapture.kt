@@ -18,9 +18,9 @@ import androidx.compose.remote.creation.compose.capture.vectorResource
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
-import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteContentScale
 import androidx.compose.remote.creation.compose.layout.RemoteImage
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
@@ -45,6 +45,7 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemotePaint
+import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.createThemedRemoteColor
 import androidx.compose.remote.creation.compose.state.rb
@@ -54,28 +55,23 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.rsp
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
+import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.foundation.icon.RemoteBasicIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import dev.daw.weightwatcher.WeightGlanceWidget
 import dev.daw.weightwatcher.widget.AppBadgeBitmapLoader
 import dev.daw.weightwatcher.widget.AppIcon
 import dev.daw.weightwatcher.widget.WidgetClickAction
 import dev.daw.weightwatcher.widget.WidgetItemState
 import dev.daw.weightwatcher.widget.WidgetState
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -89,7 +85,7 @@ private const val BADGE_RING_PADDING_DP = 1
  * `ColorTheme` opcode 196 for dynamic light/dark system colours in a single document).
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-// RcPlatformProfiles is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha23.
+// RcPlatformProfiles is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha24.
 @Suppress("RestrictedApi")
 internal fun selectWidgetProfile(
   supportedVersion: Long = RemoteViews.DrawInstructions.getSupportedVersion()
@@ -166,8 +162,6 @@ private class RemoteTileVisuals(
 )
 
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-// hostAction(id) is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha23.
-@Suppress("RestrictedApi")
 @Composable
 @RemoteComposable
 private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoader) {
@@ -261,7 +255,7 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
           paint =
             RemotePaint {
               isAntiAlias = true
-              style = PaintingStyle.Fill
+              style = RemotePaintingStyle.Fill
               color = surfaceContainerColor
             },
           topLeft = RemoteOffset(0f.rf, 0f.rf),
@@ -272,6 +266,10 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
         drawContent()
       }
       .clip(shape)
+
+  if (hasActiveTile) {
+    HoistDynamicExpressions(tiles)
+  }
 
   // Wrap the clipped card inside an unclipped root box so root-level clipping works across players.
   RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
@@ -286,9 +284,6 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
         verticalArrangement = RemoteArrangement.Center,
         horizontalAlignment = RemoteAlignment.CenterHorizontally,
       ) {
-        if (tile.activeLabels != null) {
-          HoistDynamicExpressions(listOf(tile))
-        }
         RemoteTileContent(
           tile = tile,
           iconSize = 32.rdp,
@@ -303,9 +298,6 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
       RemoteColumn(
         modifier = cardBackgroundModifier.padding(horizontal = 4.rdp, vertical = 8.rdp)
       ) {
-        if (hasActiveTile) {
-          HoistDynamicExpressions(tiles)
-        }
         RemoteRow(
           modifier = RemoteModifier.fillMaxSize(),
           verticalAlignment = RemoteAlignment.CenterVertically,
@@ -313,7 +305,7 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
           for ((index, tile) in tiles.withIndex()) {
             RemoteColumn(
               modifier =
-                RemoteModifier.weight(1f)
+                RemoteModifier.weight(1f.rf)
                   .fillMaxHeight()
                   .clickable(hostAction(id = FIRST_CLICK_ACTION_ID + index))
                   .semantics(mergeDescendants = true) {},
@@ -385,21 +377,25 @@ private fun buildTileVisuals(
   }
 
 /**
- * Materialises dynamic expression ops inside a childless `RemoteCanvas` (`CanvasContent`) so
- * Android 16's `LayoutComponent.inflate()` retains them in the `Container` tree and runs them
- * during `initializeContext` before `TextLayout.computeWrapSize`.
+ * Materialises dynamic expression ops directly under `RootLayoutComponent` (outside any child
+ * `LayoutComponent` and outside `RemoteCanvas`'s paint-scoped cache eviction) so Android 16's
+ * `Component.inflate()` retains them and runs them during `initializeContext` before
+ * `TextLayout.computeWrapSize`, while downstream nodes reuse their cached IDs.
  */
+// Component.Visibility is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha24.
+@Suppress("RestrictedApi")
 @Composable
 @RemoteComposable
 private fun HoistDynamicExpressions(tiles: List<RemoteTileVisuals>) {
-  RemoteCanvas(modifier = RemoteModifier.size(0.rdp)) {
-    for (tile in tiles) {
-      val labels: List<Pair<RemoteString, RemoteInt>> = tile.activeLabels ?: continue
-      tile.iconTint.id
-      for ((label, visibility) in labels) {
-        label.id
-        visibility.id
-      }
+  for (tile in tiles) {
+    val labels: List<Pair<RemoteString, RemoteInt>> = tile.activeLabels ?: continue
+    for ((label, visibility) in labels) {
+      RemoteText(
+        text = label,
+        color = tile.iconTint,
+        modifier = RemoteModifier.size(0.rdp).visibility(Component.Visibility.GONE.ri),
+      )
+      RemoteBox(modifier = RemoteModifier.size(0.rdp).visibility(visibility))
     }
   }
 }
@@ -435,7 +431,7 @@ private fun RemoteTileContent(
                 paint =
                   RemotePaint {
                     isAntiAlias = true
-                    style = PaintingStyle.Fill
+                    style = RemotePaintingStyle.Fill
                     color = badgeRingColour
                   },
                 topLeft = RemoteOffset(0f.rf, 0f.rf),
@@ -452,7 +448,7 @@ private fun RemoteTileContent(
           bitmap = tile.badgeBitmap,
           contentDescription = null,
           modifier = RemoteModifier.size(badgeSizeDp.rdp),
-          contentScale = ContentScale.Fit,
+          contentScale = RemoteContentScale.Fit,
           alpha = 1f.rf,
         )
       }
@@ -496,23 +492,22 @@ private fun RemoteTileContent(
 private fun buildActiveStalenessLabels(
   elapsed: RemoteDuration
 ): List<Pair<RemoteString, RemoteInt>> {
-  val integerFormat = DecimalFormat("0", DecimalFormatSymbols.getInstance(Locale.ROOT))
   val isMinutes: RemoteBoolean = elapsed isLessThan WeightGlanceWidget.HOURS_THRESHOLD
   val isUnderDays: RemoteBoolean = elapsed isLessThan WeightGlanceWidget.DAYS_THRESHOLD
   val isUnderYears: RemoteBoolean = elapsed isLessThan WeightGlanceWidget.YEARS_THRESHOLD
 
   return listOf(
-    (elapsed.toWholeMinutes().toRemoteString(integerFormat) + "m".rs) to visibilityFor(isMinutes),
-    (elapsed.toWholeHours().toRemoteString(integerFormat) + "h".rs) to
+    (elapsed.toWholeMinutes().toRemoteString() + "m".rs) to visibilityFor(isMinutes),
+    (elapsed.toWholeHours().toRemoteString() + "h".rs) to
       visibilityFor(isMinutes.not().and(isUnderDays)),
-    (elapsed.toWholeDays().toRemoteString(integerFormat) + "d".rs) to
+    (elapsed.toWholeDays().toRemoteString() + "d".rs) to
       visibilityFor(isUnderDays.not().and(isUnderYears)),
-    (elapsed.toWholeYears(WeightGlanceWidget.YEARS_THRESHOLD).toRemoteString(integerFormat) +
-      "y".rs) to visibilityFor(isUnderYears.not()),
+    (elapsed.toWholeYears(WeightGlanceWidget.YEARS_THRESHOLD).toRemoteString() + "y".rs) to
+      visibilityFor(isUnderYears.not()),
   )
 }
 
-// Component.Visibility is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha23.
+// Component.Visibility is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha24.
 @Suppress("RestrictedApi")
 private fun visibilityFor(visible: RemoteBoolean): RemoteInt =
   visible.select(Component.Visibility.VISIBLE.ri, Component.Visibility.GONE.ri)
@@ -529,9 +524,9 @@ private fun WidgetLabelText(
     modifier = modifier,
     color = color,
     fontSize = 14.rsp,
-    fontWeight = FontWeight.Bold,
-    textAlign = TextAlign.Center,
-    overflow = TextOverflow.Visible,
+    fontWeight = RemoteFontWeight.Bold,
+    textAlign = RemoteTextAlign.Center,
+    overflow = RemoteTextOverflow.Visible,
     maxLines = 1,
   )
 }
