@@ -76,7 +76,7 @@ dependencies {
   implementation("androidx.compose.remote:remote-creation:1.0.0-alpha23")
   implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha23")
   implementation("androidx.compose.remote:remote-creation-core:1.0.0-alpha23")
-  implementation("androidx.compose.remote.foundation:foundation:1.0.0-alpha06")
+  implementation("androidx.compose.remote.foundation:foundation:1.0.0-alpha07")
 
   // Health Connect
   implementation("androidx.health.connect:connect-client:1.2.0-alpha06")
