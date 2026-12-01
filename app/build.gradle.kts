@@ -22,8 +22,8 @@ android {
     applicationId = "dev.daw.weightwatcher"
     minSdk = 34
     targetSdk = 37
-    versionCode = 9
-    versionName = "9"
+    versionCode = 10
+    versionName = "10"
     buildConfigField("boolean", "ENABLE_REMOTE_COMPOSE", (widgetRenderer == "auto").toString())
   }
 
