@@ -63,8 +63,9 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/flake.nix', '**/flake.lock') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
           gc-max-store-size-linux: 2G
-      - name: Gradle Cache
-        uses: burrunan/gradle-cache-action@404534c34a2faa40430357a3183522a845b04f3b # v3.0.3
+      - name: Cache Gradle
+        # Omitting gradle-version skips installing Gradle; this only caches ~/.gradle for Nix's gradle.
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Run unit tests, verify screenshots, and build debug APK
         run: nix develop .#ci --command gradle verifyRoborazziDebug test assembleDebug
       - name: Upload debug APK
@@ -95,8 +96,9 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/flake.nix', '**/flake.lock') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
           gc-max-store-size-linux: 2G
-      - name: Gradle Cache
-        uses: burrunan/gradle-cache-action@404534c34a2faa40430357a3183522a845b04f3b # v3.0.3
+      - name: Cache Gradle
+        # Omitting gradle-version skips installing Gradle; this only caches ~/.gradle for Nix's gradle.
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Build release APK
         run: nix develop .#ci --command gradle assembleRelease
       - name: Upload release APK
