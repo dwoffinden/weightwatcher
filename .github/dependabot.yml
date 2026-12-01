@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 20
+    groups:
+      compose-remote:
+        patterns:
+          - "androidx.compose.remote:*"
+          - "androidx.compose.remote.foundation:*"
   - package-ecosystem: nix
     directory: /
     schedule:
