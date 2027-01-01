@@ -129,7 +129,7 @@ dependencies {
 }
 
 protobuf {
-  protoc { artifact = "com.google.protobuf:protoc:4.36.2" }
+  protoc { artifact = "com.google.protobuf:protoc:4.37.1" }
   generateProtoTasks {
     all().forEach { task ->
       task.builtins {
