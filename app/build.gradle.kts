@@ -109,6 +109,12 @@ dependencies {
   ksp("com.google.dagger:hilt-android-compiler:2.61")
   implementation("androidx.hilt:hilt-work:1.4.0")
   ksp("androidx.hilt:hilt-compiler:1.4.0")
+  constraints {
+    // Workaround for Hilt lagging behind Kotlin 2.5 metadata:
+    // https://github.com/google/dagger/issues/5415
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+    kspTest("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+  }
 
   // Testing
   testImplementation("junit:junit:4.13.2")
