@@ -113,7 +113,7 @@ dependencies {
   // Testing
   testImplementation("junit:junit:4.13.2")
   testImplementation(kotlin("test"))
-  testImplementation("com.google.dagger:hilt-android-testing:2.60.1")
+  testImplementation("com.google.dagger:hilt-android-testing:2.61")
   kspTest("com.google.dagger:hilt-android-compiler:2.60.1")
   testImplementation("com.google.testparameterinjector:test-parameter-injector:1.25")
   testImplementation("androidx.health.connect:connect-testing:1.0.0-alpha04")
