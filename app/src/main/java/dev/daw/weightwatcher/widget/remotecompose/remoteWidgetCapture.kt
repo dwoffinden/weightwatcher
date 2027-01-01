@@ -14,6 +14,7 @@ import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.capture.RemoteImageVector
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.currentProfileSupportsThemedColors
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.capture.vectorResource
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -22,6 +23,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteContentScale
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteImage
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
@@ -48,10 +50,10 @@ import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
-import androidx.compose.remote.creation.compose.state.RemoteState
 import androidx.compose.remote.creation.compose.state.RemoteString
+import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.state.createThemedRemoteColor
-import androidx.compose.remote.creation.compose.state.rb
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -149,7 +151,7 @@ internal suspend fun captureWidgetDocumentBytes(
   badgeLoader: AppBadgeBitmapLoader = AppBadgeBitmapLoader(context),
 ): ByteArray =
   withContext(Dispatchers.Main.immediate) {
-    captureSingleRemoteDocument(context = context, profile = profile) {
+    captureSingleRemoteDocument(context = context, profile = profile.toRemoteProfile()) {
         RemoteWidgetCard(state = state, badgeLoader = badgeLoader)
       }
       .bytes
@@ -170,14 +172,15 @@ private class RemoteTileVisuals(
 private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoader) {
   val hasActiveTile: Boolean =
     state is WidgetState.Configured && state.items.any { it is WidgetItemState.Active }
-  // Include a zero-valued FLOAT_TIME_IN_MIN term when any tile is active so
+  // Include a zero-valued FLOAT_TIME_IN_MIN term (via min(minuteOfDay, 0f) so alpha26's
+  // expression folder does not simplify it away) when any tile is active so
   // RemoteComposeState.getOpsToUpdate() schedules a 1-minute Choreographer repaint while visible
   // (ID_EPOCH_SECOND alone reports -1, and Android 16's TimeVariables.updateTime only loads
   // ID_TIME_IN_MIN as a float, not an int).
   val minuteHeartbeat: RemoteFloat =
     if (hasActiveTile) {
       val minuteOfDay = RemoteFloat(RemoteContext.FLOAT_TIME_IN_MIN)
-      minuteOfDay - minuteOfDay
+      min(minuteOfDay, 0f.rf)
     } else {
       0f.rf
     }
@@ -218,7 +221,8 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
         .distinct()
         .mapNotNull { pkg ->
           val icon = badgeLoader.load(pkg) as? AppIcon.Loaded ?: return@mapNotNull null
-          pkg to remoteBitmapByIcon.getOrPut(icon) { icon.bitmap.asImageBitmap().rb }
+          pkg to
+            remoteBitmapByIcon.getOrPut(icon) { RemoteImageBitmap(icon.bitmap.asImageBitmap()) }
         }
         .toMap()
     } else {
@@ -263,7 +267,7 @@ private fun RemoteWidgetCard(state: WidgetState, badgeLoader: AppBadgeBitmapLoad
             },
           topLeft = RemoteOffset(0f.rf, 0f.rf),
           size = size,
-          cornerRadius = RemoteOffset(radiusPx, radiusPx),
+          cornerRadius = RemoteCornerRadius(radiusPx, radiusPx),
         )
         usePaint(RemotePaint()) {}
         drawContent()
@@ -395,9 +399,8 @@ private fun buildTileVisuals(
  *   paint pass.
  * - On Android 16 (`WIDGETS_V6`), those expression ops do not implement `ComponentData` and would
  *   be dropped by `BoxLayout.inflate()`, so we materialise them inside a `0.rdp` [RemoteCanvas]
- *   (whose `CanvasContent` retains and re-evaluates all ops) while stepping outside
- *   `CanvasOperationsScope` so downstream `RemoteText`, `RemoteBasicIcon`, and `drawWithContent`
- *   reuse the hoisted IDs.
+ *   (whose `CanvasContent` retains and re-evaluates all ops) so downstream `RemoteText`,
+ *   `RemoteBasicIcon`, and `drawWithContent` reuse the hoisted IDs.
  */
 @Composable
 @RemoteComposable
@@ -405,7 +408,7 @@ private fun HoistDynamicExpressions(
   baseColours: List<RemoteColor>,
   tiles: List<RemoteTileVisuals>,
 ) {
-  val states: List<RemoteState<*>> = buildList {
+  val states: List<RemoteValue<*>> = buildList {
     addAll(baseColours)
     for (tile in tiles) {
       add(tile.iconTint)
@@ -417,19 +420,14 @@ private fun HoistDynamicExpressions(
     }
   }
   if (currentProfileSupportsThemedColors()) {
-    // Hoist is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha24.
+    // Hoist is @RestrictTo(LIBRARY_GROUP) in androidx.compose.remote:1.0.0-alpha26.
     @Suppress("RestrictedApi") Hoist(*states.toTypedArray())
   } else {
-    // exitCanvasOperationsScope/enterCanvasOperationsScope are @RestrictTo(LIBRARY_GROUP).
+    // RemoteComposeCreationState.getId is @RestrictTo(LIBRARY_GROUP).
     @Suppress("RestrictedApi")
     RemoteCanvas(modifier = RemoteModifier.size(0.rdp)) {
-      remoteComposeCreationState.exitCanvasOperationsScope()
-      try {
-        for (state in states) {
-          state.id
-        }
-      } finally {
-        remoteComposeCreationState.enterCanvasOperationsScope()
+      for (state in states) {
+        remoteComposeCreationState.getId(state)
       }
     }
   }
@@ -471,7 +469,7 @@ private fun RemoteTileContent(
                   },
                 topLeft = RemoteOffset(0f.rf, 0f.rf),
                 size = size,
-                cornerRadius = RemoteOffset(radiusPx, radiusPx),
+                cornerRadius = RemoteCornerRadius(radiusPx, radiusPx),
               )
               usePaint(RemotePaint()) {}
               drawContent()
