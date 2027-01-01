@@ -72,12 +72,12 @@ android {
 roborazzi { outputDir.set(file("src/test/snapshots")) }
 
 dependencies {
-  implementation("androidx.core:core-ktx:1.19.1")
+  implementation("androidx.core:core-ktx:1.20.0")
   implementation("com.google.guava:guava:33.8.0-android")
 
   // Compose
   implementation("androidx.activity:activity-compose:1.13.0")
-  implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+  implementation(platform("androidx.compose:compose-bom:2026.12.00"))
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.material3:material3")
   implementation("androidx.compose.ui:ui-tooling-preview")
@@ -99,13 +99,13 @@ dependencies {
 
   // DataStore
   implementation("androidx.datastore:datastore:1.3.0")
-  implementation("com.google.protobuf:protobuf-kotlin-lite:4.36.2")
+  implementation("com.google.protobuf:protobuf-kotlin-lite:4.37.1")
 
   // Coroutines
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
   // Hilt
-  implementation("com.google.dagger:hilt-android:2.60.1")
+  implementation("com.google.dagger:hilt-android:2.61")
   ksp("com.google.dagger:hilt-android-compiler:2.60.1")
   implementation("androidx.hilt:hilt-work:1.4.0")
   ksp("androidx.hilt:hilt-compiler:1.4.0")
@@ -113,14 +113,14 @@ dependencies {
   // Testing
   testImplementation("junit:junit:4.13.2")
   testImplementation(kotlin("test"))
-  testImplementation("com.google.dagger:hilt-android-testing:2.60.1")
+  testImplementation("com.google.dagger:hilt-android-testing:2.61")
   kspTest("com.google.dagger:hilt-android-compiler:2.60.1")
-  testImplementation("com.google.testparameterinjector:test-parameter-injector:1.25")
+  testImplementation("com.google.testparameterinjector:test-parameter-injector:1.26")
   testImplementation("androidx.health.connect:connect-testing:1.0.0-alpha04")
   testImplementation("com.google.truth:truth:1.4.5")
   testImplementation("com.google.truth.extensions:truth-liteproto-extension:1.4.5")
   testImplementation("org.robolectric:robolectric:4.18.1")
-  testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
+  testImplementation("io.github.takahirom.roborazzi:roborazzi:1.84.0")
   testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.79.0")
   testImplementation("androidx.compose.remote:remote-player-core:1.0.0-alpha24")
   testImplementation("androidx.work:work-testing:2.12.0")
