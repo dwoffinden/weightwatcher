@@ -106,7 +106,7 @@ dependencies {
 
   // Hilt
   implementation("com.google.dagger:hilt-android:2.60.1")
-  ksp("com.google.dagger:hilt-android-compiler:2.60.1")
+  ksp("com.google.dagger:hilt-android-compiler:2.61")
   implementation("androidx.hilt:hilt-work:1.4.0")
   ksp("androidx.hilt:hilt-compiler:1.4.0")
 
@@ -114,7 +114,7 @@ dependencies {
   testImplementation("junit:junit:4.13.2")
   testImplementation(kotlin("test"))
   testImplementation("com.google.dagger:hilt-android-testing:2.60.1")
-  kspTest("com.google.dagger:hilt-android-compiler:2.60.1")
+  kspTest("com.google.dagger:hilt-android-compiler:2.61")
   testImplementation("com.google.testparameterinjector:test-parameter-injector:1.25")
   testImplementation("androidx.health.connect:connect-testing:1.0.0-alpha04")
   testImplementation("com.google.truth:truth:1.4.5")
