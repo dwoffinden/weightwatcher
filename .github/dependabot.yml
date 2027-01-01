@@ -10,6 +10,18 @@ updates:
         patterns:
           - "androidx.compose.remote:*"
           - "androidx.compose.remote.foundation:*"
+      hilt:
+        patterns:
+          - "com.google.dagger.hilt.android"
+          - "com.google.dagger:hilt-*"
+      protobuf:
+        patterns:
+          - "com.google.protobuf:protoc"
+          - "com.google.protobuf:protobuf-*"
+      roborazzi:
+        patterns:
+          - "io.github.takahirom.roborazzi"
+          - "io.github.takahirom.roborazzi:*"
   - package-ecosystem: nix
     directory: /
     schedule:
