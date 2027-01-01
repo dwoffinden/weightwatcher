@@ -72,7 +72,7 @@ android {
 roborazzi { outputDir.set(file("src/test/snapshots")) }
 
 dependencies {
-  implementation("androidx.core:core-ktx:1.19.1")
+  implementation("androidx.core:core-ktx:1.20.0")
   implementation("com.google.guava:guava:33.8.0-android")
 
   // Compose
