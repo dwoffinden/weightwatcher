@@ -83,10 +83,10 @@ dependencies {
   implementation("androidx.compose.ui:ui-tooling-preview")
 
   // RemoteCompose
-  implementation("androidx.compose.remote:remote-creation:1.0.0-alpha24")
-  implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha24")
-  implementation("androidx.compose.remote:remote-creation-core:1.0.0-alpha24")
-  implementation("androidx.compose.remote.foundation:foundation:1.0.0-alpha07")
+  implementation("androidx.compose.remote:remote-creation:1.0.0-alpha26")
+  implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha26")
+  implementation("androidx.compose.remote:remote-creation-core:1.0.0-alpha26")
+  implementation("androidx.compose.remote.foundation:foundation:1.0.0-alpha09")
 
   // Health Connect
   implementation("androidx.health.connect:connect-client:1.2.0-alpha06")
@@ -122,7 +122,7 @@ dependencies {
   testImplementation("org.robolectric:robolectric:4.18.1")
   testImplementation("io.github.takahirom.roborazzi:roborazzi:1.84.0")
   testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.84.0")
-  testImplementation("androidx.compose.remote:remote-player-core:1.0.0-alpha24")
+  testImplementation("androidx.compose.remote:remote-player-core:1.0.0-alpha26")
   testImplementation("androidx.work:work-testing:2.12.0")
   testImplementation("androidx.compose.ui:ui-test-junit4")
   debugImplementation("androidx.compose.ui:ui-test-manifest")
